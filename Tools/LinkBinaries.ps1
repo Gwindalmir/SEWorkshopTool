@@ -30,9 +30,17 @@ function Get-ViaSteamCmd {
             Write-Host "Fetching Steamcmd..."
             Invoke-WebRequest -Uri "https://client-update.steamstatic.com/installer/steamcmd.zip" -OutFile "$($PSScriptRoot)\$($name).zip"
             Write-Host "Expanding Steamcmd..."
-            Expand-Archive "$($PSScriptRoot)\$($name).zip" -DestinationPath "$($PSScriptRoot)\$($name)"
+            Expand-Archive -LiteralPath "$($PSScriptRoot)\$($name).zip" -DestinationPath "$($PSScriptRoot)\$($name)" -Force
+
+			# Run steamcmd initially while lock is held to perform installation
+			& {
+				$PSNativeCommandArgumentPassing = 'Legacy'
+				& "$($PSScriptRoot)\$($name)\steamcmd.exe" +login anonymous +quit | Write-Host
+			}
         } catch {
-        } finally {
+			Write-Error "Exception: $($_.Exception.Message)"
+			Write-Error "Type: $($_.Exception.GetType().FullName)"
+		} finally {
             if($lockfile -ne $null) {
                 $lockfile.Dispose()
                 Remove-Item -Path $lockname
@@ -47,14 +55,17 @@ function Get-ViaSteamCmd {
         $beta = "-beta communityedition"
     }
 	Write-Host "$($PSScriptRoot)\$($name)\steamcmd.exe" +login anonymous +app_update $serverAppId $beta +quit
-    & "$($PSScriptRoot)\$($name)\steamcmd.exe" +login anonymous +app_update $serverAppId $beta +quit | Write-Verbose
+    & {
+		$PSNativeCommandArgumentPassing = 'Legacy'
+		& "$($PSScriptRoot)\$($name)\steamcmd.exe" +login anonymous +app_update $serverAppId $beta +quit | Write-Host
+	}
 	
 	$filter = "*Space*"
 	if ($AppId -eq 333950) {
 		$filter = "*Medieval*"
 	}
 	# Find the installed content, and place it as $dsdir
-	$dir = Get-ChildItem -Directory -Recurse -Filter "DedicatedServer64" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like $filter } | Select-Object -ExpandProperty FullName
+	$dir = Get-ChildItem -Path $PSScriptRoot -Directory -Recurse -Filter "DedicatedServer64" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like $filter } | Select-Object -ExpandProperty FullName
 
 	if ($dsdir -and (Test-Path -Path $dsdir)) {
     if ($Force) {
@@ -92,8 +103,10 @@ function Get-ViaDepotDownloader {
             Write-Host "Fetching DepotDownloader..."
             Invoke-WebRequest -Uri "https://github.com/SteamRE/DepotDownloader/releases/download/DepotDownloader_$($ver)/$($name).zip" -OutFile "$($PSScriptRoot)\$($name).zip"
             Write-Host "Expanding DepotDownloader..."
-            Expand-Archive "$($PSScriptRoot)\$($name).zip" -DestinationPath "$($PSScriptRoot)\$($name)"
+            Expand-Archive -LiteralPath "$($PSScriptRoot)\$($name).zip" -DestinationPath "$($PSScriptRoot)\$($name)"
         } catch {
+			Write-Error "Exception: $($_.Exception.Message)"
+			Write-Error "Type: $($_.Exception.GetType().FullName)"
         } finally {
             if($lockfile -ne $null) {
                 $lockfile.Dispose()
@@ -108,7 +121,10 @@ function Get-ViaDepotDownloader {
     if ($AppId -eq 333950) {
         $beta = "-beta communityedition"
     }
-    & "$($PSScriptRoot)\$($name)\DepotDownloader.exe" -app $serverAppId -depot $depotId -dir $dsrootdir -filelist "$($PSScriptRoot)\filelist_ds.txt" $beta | Write-Verbose
+    & {
+		$PSNativeCommandArgumentPassing = 'Legacy'
+	    & "$($PSScriptRoot)\$($name)\DepotDownloader.exe" -app $serverAppId -depot $depotId -dir $dsrootdir -filelist "$($PSScriptRoot)\filelist_ds.txt" $beta | Write-Host
+	}
 
     return $dsdir
 }

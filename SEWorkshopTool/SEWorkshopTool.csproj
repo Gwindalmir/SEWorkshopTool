@@ -115,7 +115,7 @@
   <Import Project="..\WorkshopToolCommon\WorkshopToolCommon.projitems" Label="Shared" />
   <Import Project="..\Updater\Updater.projitems" Label="Shared" />
   <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
-    <Exec Command="powershell.exe -ExecutionPolicy Bypass -NoProfile -NonInteractive -File $(SolutionDir)\Tools\LinkBinaries.ps1 244850 $(ProjectDir)\Bin64" />
+    <Exec Command="@echo off&#xD;&#xA;where pwsh.exe &gt;nul 2&gt;&amp;1&#xD;&#xA;if not errorlevel 1 (&#xD;&#xA;    set PWSH=pwsh.exe&#xD;&#xA;) else (&#xD;&#xA;    where powershell.exe &gt;nul 2&gt;&amp;1&#xD;&#xA;    if not errorlevel 1 (&#xD;&#xA;      set PWSH=powershell.exe&#xD;&#xA;    ) else (&#xD;&#xA;        echo PowerShell was not found.&#xD;&#xA;        exit /b 1&#xD;&#xA;    )&#xD;&#xA;)&#xD;&#xA;%PWSH% -ExecutionPolicy Bypass -NoProfile -NonInteractive -File $(SolutionDir)\Tools\LinkBinaries.ps1 244850 $(ProjectDir)\Bin64" />
   </Target>
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
     <Exec Command="set APPID=244850&#xD;&#xA;if NOT exist &quot;$(TargetDir)\Bin64&quot; mklink /j &quot;$(TargetDir)\Bin64&quot; &quot;$(ProjectDir)\Bin64&quot;&#xD;&#xA;powershell.exe -ExecutionPolicy Bypass -NoProfile -NonInteractive -Command &quot;&amp; {Compress-Archive -Force -Path $(TargetDir)$(TargetName).exe, $(TargetDir)$(TargetName).exe.config, $(TargetDir)$(TargetName).pdb, $(TargetDir)CommandLine.dll, $(TargetDir).wtignore -DestinationPath $(TargetDir)$(TargetName)-v$(VersionPrefix).zip}&quot;" />
