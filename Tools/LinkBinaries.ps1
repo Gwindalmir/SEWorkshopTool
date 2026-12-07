@@ -9,6 +9,67 @@ param(
     [switch]$Force = $false
 )
 
+function Get-ViaSteamCmd {
+    $dsrootdir = Resolve-Path -Path ([System.IO.Path]::Combine($LinkDestination, ".."))
+    $dsdir = [System.IO.Path]::Combine($dsrootdir, "DedicatedServer64")
+
+    $serverAppId = $AppId
+
+    if($AppId -eq 244850) { $serverAppId = 298740 }
+    elseif($AppId -eq 333950) { $serverAppId = 367970 }
+
+    $depotId = $serverAppId + 1
+
+    $name = "steamcmd"
+    if (-not(Test-Path -Path "$($PSScriptRoot)\$($name)\steamcmd.exe" -PathType Leaf)) {
+        # Don't allow parallel builds to each trigger this download
+        $lockfile = $null
+        $lockname = "$($PSScriptRoot)\.downloader.lock"
+        try {
+            $lockfile = [System.IO.File]::Open($lockname,'Append','Write', 'None')
+            Write-Host "Fetching Steamcmd..."
+            Invoke-WebRequest -Uri "https://client-update.steamstatic.com/installer/steamcmd.zip" -OutFile "$($PSScriptRoot)\$($name).zip"
+            Write-Host "Expanding Steamcmd..."
+            Expand-Archive "$($PSScriptRoot)\$($name).zip" -DestinationPath "$($PSScriptRoot)\$($name)"
+        } catch {
+        } finally {
+            if($lockfile -ne $null) {
+                $lockfile.Dispose()
+                Remove-Item -Path $lockname
+            }
+            while(Test-Path -Path $lockname -PathType Leaf) { Start-Sleep 1 }
+        }
+    }
+
+    $beta = ""
+    Write-Host "Fetching Dedicated Server binaries to '$dsrootdir'..."
+    if ($AppId -eq 333950) {
+        $beta = "-beta communityedition"
+    }
+	Write-Host "$($PSScriptRoot)\$($name)\steamcmd.exe" +login anonymous +app_update $serverAppId $beta +quit
+    & "$($PSScriptRoot)\$($name)\steamcmd.exe" +login anonymous +app_update $serverAppId $beta +quit | Write-Verbose
+	
+	$filter = "*Space*"
+	if ($AppId -eq 333950) {
+		$filter = "*Medieval*"
+	}
+	# Find the installed content, and place it as $dsdir
+	$dir = Get-ChildItem -Directory -Recurse -Filter "DedicatedServer64" -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like $filter } | Select-Object -ExpandProperty FullName
+
+	if ($dsdir -and (Test-Path -Path $dsdir)) {
+    if ($Force) {
+        # -Force and -Recurse are required to delete a junction. However it won't delete the contents, as expected.
+        Remove-Item $dsdir -Force -Recurse
+    }
+    else {
+        Write-Verbose "Destination '$($dsdir)' already exists, skipping"
+        exit 0
+    }
+}
+	New-Item -Path $dsdir -ItemType Junction -Value "$($dir)" | Out-Null
+    return $dsdir
+}
+
 function Get-ViaDepotDownloader {
     $dsrootdir = Resolve-Path -Path ([System.IO.Path]::Combine($LinkDestination, ".."))
     $dsdir = [System.IO.Path]::Combine($dsrootdir, "DedicatedServer64")
@@ -100,7 +161,7 @@ try {
     Write-Information "Could not determine game install location."
     if($LinkDestination) {
         Write-Output "Getting DS from Steam instead..."
-        $GamePath = Get-ViaDepotDownloader
+        $GamePath = Get-ViaSteamCmd
     }
 }
 
